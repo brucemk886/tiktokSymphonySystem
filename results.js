@@ -3,6 +3,10 @@ if(can('results')){
  publication.value='unpublished'
  const root=$('results'),box=$('resultCards'),accountFilter=$('resultAccount'),kindFilter=$('resultKind')
  for(const [key,label] of [['image','图片'],['movie','视频']])if(can(key))kindFilter.add(new Option(label,key))
+ if(can('image')){
+   kindFilter.add(new Option('单图','single'))
+   kindFilter.add(new Option('图集','album'))
+ }
  const source=$('resultSource')
  let batch=''
  window.addEventListener('batch-results',e=>{
@@ -31,7 +35,16 @@ if(can('results')){
    const keys=[...chosen.keys()],image=chosen.values().next().value?.kind==='image'
    $('selectedCount').textContent=!keys.length?'勾选图片或视频发布':image?'已选 '+keys.length+' 张 · '+new Set([...chosen.values()].map(x=>x.id)).size+' 组':'已选 '+keys.length+' 条视频'
    publishButton.textContent=!keys.length?'发布':image?'发布图文':keys.length>1?'批量发布视频':'发布视频'
-   $('batchGallery').hidden=!image||keys.length<2
+   const album=chosen.values().next().value?.album
+   if(album){
+     $('selectedCount').textContent='已选图集 · '+keys.length+' 张'
+     publishButton.textContent='发布图集'
+   }
+   for(const pick of box.querySelectorAll('.albumPick')){
+     const n=[...chosen.values()].filter(v=>v.album?.id===pick.dataset.album).length
+     pick.checked=n===Number(pick.dataset.size);pick.indeterminate=n>0&&!pick.checked
+   }
+   $('batchGallery').hidden=!!album||!image||keys.length<2
    publishButton.disabled=$('clearSelected').disabled=preparing||!keys.length
    for(const check of box.querySelectorAll('.pickMedia input')){
      const order=keys.indexOf(check.value)
@@ -47,7 +60,8 @@ if(can('results')){
    if(preparing||!chosen.size||!can('publish'))return
    if(busy)return notice('请等待当前发布任务完成')
    const items=[...chosen.values()]
-   if(grouped||items[0].kind==='movie'&&items.length>1){
+   if(items[0].album)items.sort((a,b)=>a.album.index-b.album.index)
+   if(items[0].album||grouped||items[0].kind==='movie'&&items.length>1){
      openGallery(items,grouped,used=>{
        for(const {id,index} of used)chosen.delete(id+':'+index)
        selection()
@@ -123,11 +137,12 @@ if(can('results')){
          const key=j.id+':'+i,label=node('label','','pickMedia'),check=node('input')
          check.type='checkbox';check.value=key
          check.setAttribute('aria-label','选择'+title+(i+1))
-         const entry={id:j.id,index:i,kind:j.kind,url,prompt:j.prompt}
+         const entry={album:j.album,id:j.id,index:i,kind:j.kind,url,prompt:j.prompt}
          if(chosen.has(key))chosen.set(key,entry)
          check.onchange=()=>{
            if(check.checked){
-             if(chosen.size&&chosen.values().next().value.kind!==j.kind)chosen.clear()
+             const first=chosen.values().next().value
+             if(first&&(first.kind!==j.kind||first.album?.id!==j.album?.id))chosen.clear()
              chosen.set(key,entry)
            }else chosen.delete(key)
            selection()
@@ -147,7 +162,8 @@ if(can('results')){
        }
        footer.append(convert)
      }
-     if(j.batch)caption.append(node('small','批量队列 · '+j.productName,'assetOwner'))
+     if(j.album)caption.append(node('small',(j.album.index+1)+' / '+j.album.size+' · '+j.album.role,'assetOwner'))
+     else if(j.batch)caption.append(node('small','批量队列 · '+j.productName,'assetOwner'))
      caption.append(prompt)
      if(isAdmin)caption.append(node('small',accountLabel(j),'assetOwner'))
      caption.append(footer);item.append(frame,caption);group.append(item)
@@ -164,13 +180,49 @@ if(can('results')){
    }
    return group
  }
+ function drawResults(){
+   const albums=new Map()
+   for(const j of jobs){
+     if(!j.album){box.append(card(j));continue}
+     const a=j.album
+     if(!albums.has(a.id)){
+       const block=node('div','','resultAlbum'),head=node('div','','row'),grid=node('div','','albumGrid')
+       grid.style.gridTemplateColumns='repeat('+Math.max(4,a.size)+',minmax(0,1fr))'
+       const members=jobs.filter(v=>v.album?.id===a.id)
+       const ready=members.filter(v=>v.urls.length)
+       const complete=ready.length===a.size
+       if(can('publish')){
+         const label=node('label'),pick=node('input','','albumPick')
+         pick.type='checkbox';pick.disabled=!complete;pick.dataset.album=a.id;pick.dataset.size=a.size
+         const choose=()=>{
+           chosen.clear()
+           for(const v of ready)chosen.set(v.id+':0',{id:v.id,index:0,kind:'image',url:v.urls[0],prompt:v.prompt,album:v.album})
+           selection()
+         }
+         pick.onchange=()=>{
+           if(pick.checked)choose()
+           else{chosen.clear();selection()}
+         }
+         label.append(pick,' 选择图集');head.append(label)
+         const publish=node('button','发布图集','end primary')
+         publish.disabled=!complete
+         publish.onclick=()=>{choose();startPublish(false)}
+         head.append(publish)
+       }
+       const info=node('strong',j.productName+' · 图集 '+a.group+' · '+a.theme)
+       head.prepend(info,node('small',ready.length+' / '+a.size+' 张可用'))
+       block.append(head,grid);box.append(block);albums.set(a.id,grid)
+     }
+     albums.get(a.id).append(card(j))
+   }
+ }
  async function load(page,manual=false){
    const seq=++revision
    working=true
    notice('')
    try{
      const channel=accountFilter.value
-     const data=await api('studio/results',{page,channel,source:source.value,batch:source.value==='batch'?batch:undefined,kind:kindFilter.value,publication:publication.value})
+     const data=await api('studio/results',{page,channel,source:source.value,batch:source.value==='batch'?batch:undefined,kind:['album','single'].includes(kindFilter.value)?'image':kindFilter.value,layout:kindFilter.value,publication:publication.value})
      if(seq!==revision)return
      current=data.page
      accountFilter.replaceChildren(new Option('全部生成账号',''))
@@ -183,7 +235,7 @@ if(can('results')){
      canvasPending=!!data.canvasPending
      jobs=data.jobs
      if(!jobs.length)box.append(node('section',source.value==='batch'?'本批暂无匹配的生成记录，请检查发布筛选或返回队列查看任务状态。':'暂无符合条件的生成任务'))
-     for(const j of jobs)box.append(card(j))
+     drawResults()
      selection()
      const active=jobs.filter(pending)
      if(active.length)notice('正在同步 '+active.length+' 条任务…')
@@ -194,7 +246,7 @@ if(can('results')){
          const result=await api('studio/query',{kind:j.kind,id:j.id})
          if(seq!==revision)return
          Object.assign(j,result)
-         box.children[jobs.indexOf(j)].replaceWith(card(j));selection()
+         box.replaceChildren();drawResults();selection()
        }catch(e){error=e.message==='Failed to fetch'?'同步请求中断，15 秒后自动重试，无需重新生成':e.message}
      }
      if(seq===revision)notice(error||(jobs.some(pending)?'生成中的任务每 15 秒自动查询一次':manual?'已刷新':''))

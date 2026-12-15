@@ -173,7 +173,8 @@ function openGallery(items,grouped,onSent){
    field('when','发布时间 · 留空立即发布','datetime-local')
    return ()=>Object.fromEntries(Object.entries(fields).map(([key,n])=>[key,n.type==='checkbox'?n.checked:n.value.trim()]))
  }
- const common=settings(q('.gCommon')),mode=q('.gMode')
+ const album=items[0].album
+ const common=settings(q('.gCommon'),album?{videoTitle:album.title,videoDesc:[album.caption,album.tags].filter(Boolean).join('\n')}:{}),mode=q('.gMode')
  function targets(){
    const list=q('.gTargets'),search=q('.gSearch').value.trim().toLowerCase(),group=q('.gGroup').value
    list.replaceChildren()

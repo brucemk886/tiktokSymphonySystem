@@ -32,13 +32,29 @@ if(can('topics'))(function(){
  <label>目标市场<input name="market" value="美国" list="markets"></label><datalist id="markets"><option>美国</option><option>英国</option><option>法国</option><option>德国</option><option>日本</option><option>墨西哥</option><option>东南亚</option></datalist>
  <label>内容语言<input name="lang" value="英语" list="languages"></label><datalist id="languages"><option>英语</option><option>中文</option><option>西班牙语</option><option>日语</option><option>德语</option><option>法语</option></datalist>
  <div class="topicMovie"><label>视频模型<select name="variant"><option value="mini">Seedance 2.0 Mini</option><option value="fast">Seedance 2.0 Fast</option><option value="standard">Seedance 2.0</option></select></label><label>视频时长<select name="duration">${Array.from({length:12},(_,i)=>'<option value="'+(i+4)+'" '+(i===1?'selected':'')+'>'+(i+4)+' 秒</option>').join('')}</select></label></div>
- <label class="topicImage">图片模型<input readonly value="Nano Banana · 单图 9:16"></label>
+ <div class="topicImage">
+ <label>创作模式<select name="layout"><option value="album">图集</option><option value="single">单图</option></select></label>
+ <div class="albumOptions"><label>每组张数<select name="size"><option value="2">2 张</option><option value="3">3 张</option><option value="4" selected>4 张</option><option value="5">5 张</option></select></label>
+ <label>图集结构<select name="structure"><option value="">智能匹配</option></select></label></div></div>
  <label>组合方式<select name="mode"><option value="smart">智能组合</option><option value="random">随机组合</option><option value="all">全排列</option></select></label>
- <div class="topicQuantity">任务数量<div><button aria-label="减少任务">−</button><input name="count" aria-label="任务数量" type="number" value="4" min="1" max="30"><button aria-label="增加任务">＋</button></div></div>
+ <div class="topicQuantity">任务数量<div><button aria-label="减少任务">−</button><input name="count" aria-label="任务数量" type="number" value="1" min="1" max="30"><button aria-label="增加任务">＋</button></div></div>
  <small class="topicTip"></small><p role="alert"></p><button class="primary planBtn">生成描述词</button><small class="previewHint"></small><button class="templateBtn" hidden>免费查看模板草稿</button>
  <details class="combination"><summary>本次组合</summary><div class="topicSummary"></div></details></section></div>`
  const q=sel=>root.querySelector(sel),field=name=>q('[name='+name+']')
  const list=q('select'),search=q('[type=search]'),warn=q('[role=alert]')
+ const structures={
+   反常识型:['打破认知','揭晓真相','实际验证','总结价值'],
+   痛点解决型:['展示痛点','具体困扰','产品解决','使用结果'],
+   框人群型:['锁定人群','引发共鸣','推荐产品','购买理由'],
+   前后对比型:['结果吸引','使用之前','使用过程','使用之后'],
+   生活种草型:['生活场景','产品出现','使用体验','推荐理由'],
+   好物测评型:['提出疑问','细节展示','实际测试','测评结论'],
+   多卖点型:['产品亮相','核心卖点一','核心卖点二','价值总结'],
+   教程攻略型:['成品展示','准备材料','操作步骤','最终成果']
+ }
+ for(const key of Object.keys(structures))field('structure').add(new Option(key,key))
+ const counts={album:1,single:4,movie:4}
+ const isAlbum=()=>kind==='image'&&field('layout').value==='album'
  const hasAI=document.documentElement.dataset.scriptAi==='1'
  const kinds=['image','movie'].filter(can)
  let kind=kinds[0],products=[],timer
@@ -155,6 +171,10 @@ if(can('topics'))(function(){
      return el
    }))
    const all=field('mode').value==='all'
+   const counter=field('count'),unit=kind==='movie'?'movie':field('layout').value
+   if(counter.dataset.unit!==unit||counter.disabled&&!all)counter.value=counts[unit]
+   counter.dataset.unit=unit
+   if(!all&&counter.valueAsNumber>=1&&counter.valueAsNumber<=30)counts[unit]=counter.valueAsNumber
    field('count').disabled=all
    for(const b of root.querySelectorAll('.topicQuantity button'))b.disabled=all
    if(all)field('count').value=total
@@ -163,17 +183,23 @@ if(can('topics'))(function(){
    const n=Number(field('count').value)
    const distribution=n>total?'用完组合后重复搭配，变换开场':all?'每种组合各一条':'每条使用不同组合'
    q('.topicTip').textContent=!product?'请先选择产品':needs.length?'请选择'+needs.map(i=>dimensions[i]).join('、'):!Number.isInteger(n)||n<1||n>30?'每批支持 1–30 条任务':total+' 种组合 · '+n+' 条任务'+(isAdmin?' · 生成预计 '+cost(n)+' 积分':'')+'。'+(total===1&&n>1?'同一组合，变化开场或侧重点':distribution)
+   const album=isAlbum(),size=+field('size').value
+   q('.albumOptions').hidden=!album
+   q('.topicQuantity').firstChild.nodeValue=album?'图集数量':'任务数量'
+   counter.setAttribute('aria-label',album?'图集数量':'任务数量')
+   if(album&&product&&!needs.length&&Number.isInteger(n)&&n>=1&&n<=30)
+     q('.topicTip').textContent=total+' 种组合 · '+n+' 组图集 · 共 '+n*size+' 张'+(isAdmin?' · 预计 '+cost(n*size)+' 积分':'')
    q('.topicMovie').hidden=kind==='image'
    q('.topicImage').hidden=kind!=='image'
    q('.topicTip').classList.toggle('incomplete',!product||!!needs.length)
    const valid=Number.isInteger(n)&&n>=1&&n<=30
-   const media=kind==='image'?'图文':'视频'
+   const media=album?'图集':kind==='image'?'图文':'视频'
    const main=q('.planBtn'),free=q('.templateBtn')
    main.disabled=main.disabled||!valid
    main.textContent=hasAI?'AI 生成'+media+'描述词':'查看模板草稿'
    free.hidden=!hasAI
    free.disabled=main.disabled
-   q('.previewHint').textContent=(hasAI&&valid?'预计调用 AI 服务 '+Math.ceil(n/3)+' 次，按量计费。':'')+'确认提交后才生成'+media
+   q('.previewHint').textContent=(hasAI&&valid?'预计调用 AI 服务 '+(album?n:Math.ceil(n/3))+' 次，按量计费。':'')+'确认提交后才生成'+media
 
  }
  function render(){
@@ -392,7 +418,105 @@ if(can('topics'))(function(){
        '参考图仅用于识别产品本体，保持真实外形、比例、颜色、结构与标识。重新搭建环境，禁止沿用参考图底图、道具摆放、构图、广告文字、边框和拼贴版式。不虚构功能、数据或证言。'].join('\n')
      rows.push({topic:a.name,format:b.name,style:c.name,people,scene,prompt,key})
    }
+   if(isAlbum())return reviewAlbums({product:p.id,edited:p.edited,kind,refs,batch:crypto.randomUUID()},rows,p.name,useAI)
    review({product:p.id,edited:p.edited,kind,refs,variant,duration,batch:crypto.randomUUID(),rows},p.name,useAI,i=>design(offset+i),i=>story(offset+i))
+ }
+ function reviewAlbums(data,rows,name,useAI){
+   const size=+field('size').value
+   const groups=rows.map((row,i)=>{
+     const match=['反常识|反转','痛点|困扰','人群','对比','生活|种草','测评','卖点','教程|攻略'].findIndex(x=>new RegExp(x).test(row.topic))
+     const structure=field('structure').value||Object.keys(structures)[match<0?i%8:match]
+     const [a,b,c,d]=structures[structure]
+     const roles=({2:[a,d],3:[a,c,d],4:[a,b,c,d],5:[a,b,c,'细节特写',d]})[size]
+     const shots=['侧前方近景','手部交互特写','俯拍操作细节','侧面近拍使用结果','正面近拍成品和产品']
+     return {row,structure,roles,selected:!useAI,ready:false,error:'',theme:row.topic,title:'',caption:'',tags:'',
+       prompts:roles.map((v,j)=>row.prompt.split('\n画面设计：')[0]+'\n本图只表现「'+v+'」，'+shots[j]+'。保持全组人物、服装、背景、光线一致，仅参考产品外观，不照搬底图。')}
+   })
+   const modal=node('dialog','','topicReview albumReview'),heading=node('div','','row'),list=node('div','','draftList')
+   const cancel=btn('返回调整',()=>modal.close()),footer=node('div','','draftFooter'),total=node('strong'),status=node('small'),error=node('p')
+   const submit=node('button','','primary')
+   cancel.className='end'
+   heading.append(node('h2',name+' · 图集描述词预览'),cancel)
+   footer.append(total,submit)
+   modal.append(heading,status,list,error,footer)
+   document.body.append(modal)
+   let busy=false
+   modal.oncancel=e=>{if(busy)e.preventDefault()}
+   modal.onclose=()=>modal.remove()
+   const selected=()=>groups.filter(g=>g.selected)
+   function update(){
+     const n=selected().length
+     total.textContent='已选 '+n+' 组 · '+n*size+' 张'+(isAdmin?' · 预计 '+n*size+' 积分':'')
+     submit.textContent='确认提交生成图集'
+     submit.disabled=busy||!n
+     cancel.disabled=list.inert=busy
+   }
+   function input(g,key,label,max,multi=false){
+     const wrap=node('label',label),el=node(multi?'textarea':'input')
+     el.maxLength=max;el.value=g[key];el.oninput=()=>g[key]=el.value
+     wrap.append(el);return wrap
+   }
+   function draw(){
+     list.replaceChildren()
+     groups.forEach((g,i)=>{
+       const block=node('div','','albumDraft'),head=node('div','','row'),pick=node('input')
+       pick.type='checkbox';pick.checked=g.selected;pick.disabled=useAI&&!g.ready
+       pick.onchange=()=>{g.selected=pick.checked;update()}
+       head.append(pick,node('strong','图集 '+(i+1)+' · '+g.structure+' · '+g.theme))
+       if(hasAI){
+         const redo=btn(g.ready?'重新策划本组':'生成本组描述词',()=>generate([g]))
+         redo.className='end';head.append(redo)
+       }
+       block.append(head)
+       if(g.error)block.append(node('p',g.error))
+       if(g.ready||!useAI){
+         if(g.visual)block.append(node('div',g.visual,'draftAngle'))
+         const grid=node('div','','albumGrid')
+         grid.style.gridTemplateColumns='repeat('+size+',minmax(0,1fr))'
+         g.roles.forEach((role,j)=>{
+           const cell=input(g.prompts,j,(j+1)+' · '+role,3000,true)
+           if(hasAI)cell.append(btn('重写这一张',()=>generate([g],j)))
+           grid.append(cell)
+         })
+         block.append(grid,input(g,'title','发布标题',90),input(g,'caption','发布文案',3000,true),input(g,'tags','话题标签',500))
+       }
+       list.append(block)
+     })
+     update()
+   }
+   async function generate(targets,index){
+     if(busy)return
+     busy=true;error.textContent='';update()
+     let done=0
+     for(const g of targets){
+       status.textContent='正在策划图集 '+(targets.indexOf(g)+1)+' / '+targets.length
+       try{
+         const avoid=groups.filter(x=>x.ready).map(x=>x.theme)
+         const brief=g.row.prompt+(index==null?'':'\n保持主题和视觉设定，改写第'+(index+1)+'张。'+g.theme+' '+(g.visual||'')+' 原稿：'+g.prompts[index].slice(0,500))
+         const out=await call('prompts',{...data,album:{structure:g.structure,roles:g.roles},prompts:[g.row.prompt],briefs:[brief.slice(0,3000)],avoid:index==null?avoid:[]})
+         if(index==null)Object.assign(g,out,{ready:true,selected:true})
+         else g.prompts[index]=out.prompts[index]
+         g.error='';done++
+       }catch(e){g.error=e.message+'。已保留原稿，未自动重试。'}
+     }
+     busy=false;draw()
+     status.textContent='已完成 '+done+' / '+targets.length+' 次策划。重写会另行计费，确认后才开始生图。'
+   }
+   submit.onclick=async()=>{
+     if(busy||!selected().length)return
+     const rows=selected().map(({row,theme,roles,title,caption,tags,prompts})=>({...row,album:{theme,roles,title,caption,tags,prompts}}))
+     if(rows.some(r=>r.album.prompts.some(v=>!v.trim()||v.length>3000))){error.textContent='请检查每张描述词，不能为空或超过 3000 字';return}
+     const payload={...data,rows:rows.map(({prompt,...row})=>row)}
+     if(new Blob([JSON.stringify(payload)]).size>=480000){error.textContent='本批文字过多，请减少勾选组数';return}
+     busy=true;update();submit.textContent='正在提交…'
+     try{
+       await call('add',payload)
+       modal.close();page=1;queueFilter='total';location.hash='queue'
+     }catch(e){error.textContent=e.message;busy=false;update()}
+   }
+   status.textContent='模板草稿 · 可逐张编辑，确认后才开始生图'
+   draw();modal.showModal()
+   if(useAI)generate(groups)
  }
  function review(data,name,useAI,design,story){
    const briefs=new Map(data.rows.map(r=>[r,r.prompt.split('\n创意任务：')[0]]))
@@ -541,6 +665,7 @@ if(can('topics'))(function(){
  const dateFormat=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
  const queueTags=r=>[r.people,r.topic,r.scene,r.format,r.style].filter(Boolean).join(' · ')
  function titleFor(r){
+   if(r.album)return '图集 '+r.album.group+' · '+(r.album.index+1)+'/'+r.album.size+' '+r.album.role+' · '+r.album.theme
    const text=r.prompt.trim()
    return r.idea||text.match(/创意任务：([^\n]+)/)?.[1]||text.match(/[“"]([^”"\n]{4,90})[”"]/)?.[1]||
      text.split('\n').find(v=>/开场|切入|购买疑问/.test(v))||text.split('\n')[0]

@@ -513,3 +513,17 @@ body:has(#topics:not([hidden])) #menu a.active{background:#e8eaff;color:#58469c}
 .topicReview .draftAngle span{display:grid;grid-template-columns:74px 1fr}
 .topicReview .draftAngle strong{font-weight:600;color:#625797}
 .topicReview .draftList textarea{min-height:160px;field-sizing:content;max-height:360px}
+
+.topicReview.albumReview{width:min(1280px,94vw)}
+.albumDraft{padding:12px 0 24px;border-bottom:1px solid var(--line)}
+.albumDraft label{display:grid;gap:6px;margin:12px 0 0;font-size:13px;color:#42516c}
+.albumDraft input:not([type=checkbox]){width:100%}
+.albumGrid{display:grid;gap:14px}
+.albumReview .draftList .albumDraft textarea{margin:0;min-height:72px;height:76px;field-sizing:fixed}
+.albumReview .draftList .albumGrid textarea{height:225px;font-size:13px}
+.albumDraft .albumGrid button{justify-self:start;color:var(--accent)}
+.resultAlbum{grid-column:1/-1;padding:16px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.resultAlbum>.row{margin-bottom:14px}
+.resultAlbum .primary{margin:0 0 0 auto;width:auto}
+.resultAlbum label{cursor:pointer}
+.resultAlbum .albumPick{vertical-align:middle;accent-color:var(--accent)}

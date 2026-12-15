@@ -205,3 +205,49 @@ test('shared account capacity includes other users and respects remaining balanc
  assert.deepEqual(counts(),[3])
  assert.equal(db.prepare("SELECT count(*) n FROM creative_queue WHERE state='queued'").get().n,3)
 })
+
+test('one planning call creates four ordered image jobs only after confirmation, paginated as one album',async t=>{
+ const {db,user}=fixture(t)
+ db.exec("ALTER TABLE users ADD COLUMN name TEXT; ALTER TABLE studio_profiles ADD COLUMN name TEXT; ALTER TABLE studio_profiles ADD COLUMN ttoId TEXT; CREATE TABLE jobs(entry TEXT)")
+ db.prepare("INSERT INTO products(id,edited,name,photo,thumb) VALUES('p',1,'test',?,'thumb')").run(JSON.stringify([{photo:'data:image/jpeg;base64,/9j/AA=='}]))
+ const roles=['封面','反转','验证','收尾']
+ const album={theme:'早餐',visual:'白色厨房',title:'Breakfast',caption:'Morning',tags:'#home',prompts:['one','two','three','four']}
+ let calls=0
+ const handle=studioService(db,async(url,options)=>{
+   calls++
+   const content=JSON.parse(options.body).messages[1].content
+   assert.deepEqual(JSON.parse(content[1].text).roles,roles)
+   return Response.json({choices:[{message:{content:JSON.stringify(album)}}]})
+ },{},'mock')
+ const run=(path,data={},s=user)=>handle('/studio/'+path,{kind:'image',...data},s,async()=>{})
+ const input={product:'p',edited:1,refs:[0]}
+ const out=await run('batch-prompts',{...input,album:{structure:'反常识型',roles},prompts:['test'],briefs:['test']})
+ assert.equal(calls,1)
+ assert.equal(out.prompts.length,4)
+ assert.equal((await run('results')).total,0)
+ const batch=crypto.randomUUID()
+ const row={topic:'a',format:'b',style:'c',people:'d',scene:'e',key:'k',album:{...out,roles}}
+ const payload={...input,batch,rows:[row]}
+ await run('batch-add',payload)
+ await run('batch-add',payload)
+ assert.equal(calls,1)
+ const first=await run('results',{layout:'album'})
+ assert.equal(first.total,1)
+ assert.equal(first.jobs.length,4)
+ assert.deepEqual(first.jobs.map(j=>j.prompt),out.prompts)
+ assert.equal((await run('results',{layout:'single'})).total,0)
+ assert.equal((await run('results',{}, {...user,id:'v'})).total,0)
+ for(const j of first.jobs.slice().reverse()){
+   db.prepare("INSERT INTO studio_jobs VALUES(?,'u','image','first','',?,?,'completed','[\"https://example.test/1\"]','[]')").run(j.id,j.prompt,j.created)
+ }
+ await run('batch-add',{...payload,batch:crypto.randomUUID(),rows:Array(12).fill(row)})
+ const pages=await Promise.all([1,2].map(page=>run('results',{page})))
+ assert.deepEqual(pages.map(p=>p.jobs.length),[48,4])
+ const results=await run('results',{batch})
+ assert.deepEqual(results.jobs.map(j=>j.album.role),roles)
+ assert.ok(results.jobs.every(j=>j.album.title===album.title&&j.status==='completed'))
+ assert.equal(new Set(results.jobs.map(j=>j.album.id)).size,1)
+ album.prompts.pop()
+ await assert.rejects(run('batch-prompts',{...input,album:{structure:'反常识型',roles},prompts:['test']}),/图集返回/)
+ assert.equal(calls,2)
+})
