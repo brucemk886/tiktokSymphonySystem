@@ -16,7 +16,7 @@ if(can('results')){
  let current=1,revision=0,working=false,canvasPending=false,jobs=[]
  if(!isAdmin)accountFilter.hidden=true
  const notice=text=>$('resultNotice').textContent=text
- const accountLabel=a=>[isAdmin&&a.submitter,a.name,a.originalId||a.accountId||'已移除账号 '+a.channel.slice(0,6)].filter(Boolean).join(' · ')
+ const accountLabel=a=>!a.channel?[a.submitter,'未分配账号'].filter(Boolean).join(' · '):[isAdmin&&a.submitter,a.name,a.originalId||a.accountId||'已移除账号 '+a.channel.slice(0,6)].filter(Boolean).join(' · ')
  const node=(tag,text,cls='')=>{
    const n=document.createElement(tag)
    n.className=cls
@@ -81,6 +81,10 @@ if(can('results')){
    detail.showModal()
  }
  const clock=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
+ const phases={
+   'canvas:queued':'排队中','canvas:preparing':'正在准备参考图和画布','canvas:sending':'已发起生成，等待图片',
+   'canvas:uncertain':'正在核对结果，请勿重复提交','canvas:failed':'生成失败','canvas:paused':'已暂停'
+ }
  function card(j){
    const group=node('div','','assetGroup'),image=j.kind==='image'
    for(const [i,url] of (j.urls.length?j.urls:[null]).entries()){
@@ -93,7 +97,10 @@ if(can('results')){
      const title=image?'图片':'视频'
      if(!url){
        frame.classList.add('assetEmpty')
-       frame.append(node('strong',j.status==='failed'?'生成失败':j.active?'生成中…':'原连接不可用'))
+       if(phases[j.status]){
+         frame.append(node('strong',phases[j.status]))
+         if(!['canvas:failed','canvas:paused'].includes(j.status))frame.append(node('small','每 15 秒自动刷新'))
+       }else frame.append(node('strong',j.status==='failed'?'生成失败':j.active?'生成中…':'原连接不可用'))
        if(pending(j)){
          const retry=node('button','重新同步')
          retry.onclick=()=>load(current,true)
@@ -168,7 +175,7 @@ if(can('results')){
      if(seq!==revision)return
      current=data.page
      accountFilter.replaceChildren(new Option('全部生成账号',''))
-     for(const a of data.channels)accountFilter.add(new Option(accountLabel(a),a.channel))
+     for(const a of data.channels)if(a.channel)accountFilter.add(new Option(accountLabel(a),a.channel))
      accountFilter.value=channel
      $('resultPage').textContent='共 '+data.total+' 条任务 · '+current+' / '+data.pages+' 页'
      $('resultPrev').disabled=current===1
@@ -176,8 +183,7 @@ if(can('results')){
      box.replaceChildren()
      canvasPending=!!data.canvasPending
      jobs=data.jobs
-     if(canvasPending)box.append(node('section','图片正在排队或生成中，每 15 秒自动刷新。可在生成队列查看进度。'))
-     if(!canvasPending&&!jobs.length)box.append(node('section',source.value==='batch'?'本批暂无匹配的生成记录，请检查发布筛选或返回队列查看任务状态。':'暂无符合条件的生成任务'))
+     if(!jobs.length)box.append(node('section',source.value==='batch'?'本批暂无匹配的生成记录，请检查发布筛选或返回队列查看任务状态。':'暂无符合条件的生成任务'))
      for(const j of jobs)box.append(card(j))
      selection()
      const active=jobs.filter(pending)
@@ -196,6 +202,7 @@ if(can('results')){
    }catch(e){if(seq===revision)notice(e.message)}
    finally{if(seq===revision)working=false}
  }
+ window.addEventListener('image-submitted',()=>{if(!root.hidden)load(1)})
  window.addEventListener('publicationchange',event=>{
    if(!root.hidden&&publication.value==='unpublished'){
      for(const r of event.detail||[])chosen.delete(r.id+':'+r.index)

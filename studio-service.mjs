@@ -209,14 +209,21 @@ export function studioService(db,request,{protect,unprotect},kieKey,canvasOnly=t
      const kinds=['image','movie'].filter(k=>allowed(s,k))
      permit(kinds.length&&(!d.kind||kinds.includes(d.kind)))
      const admin=s.role==='admin'
-     const canvasPending=!!(canvasOnly&&kinds.includes('image')&&d.kind!=='movie'&&d.publication!=='published'&&await db.prepare(
-       "SELECT 1 FROM creative_queue WHERE owner=? AND kind='image' AND state IN ('queued','preparing','sending')"+
-       (d.batch?' AND batch=?':'')+(d.source==='queue'?" AND coalesce(json_extract(plan,'$.single'),0)=0":d.source==='single'?" AND json_extract(plan,'$.single')=1":"")+" LIMIT 1"
-     ).get(s.id,...(d.batch?[String(d.batch)]:[])))
+     // Canvas jobs only enter studio_jobs when the image is available.
+     const showQueue=canvasOnly&&kinds.includes('image')&&d.kind!=='movie'&&d.publication!=='published'
+     const resultsTable=showQueue?`(
+       SELECT id,owner,kind,version,remote,prompt,created,status,urls,vids FROM studio_jobs
+       UNION ALL
+       SELECT q.id,q.owner,q.kind,json_extract(q.plan,'$.station'),'',json_extract(q.plan,'$.prompt'),
+              q.created,'canvas:'||q.state,'[]','[]'
+       FROM creative_queue q
+       WHERE q.kind='image' AND q.state IN ('queued','preparing','sending','uncertain','failed','paused')
+         AND NOT EXISTS(SELECT 1 FROM studio_jobs done WHERE done.id=q.id)
+     )`:'studio_jobs'
      const params=admin?[]:[s.id]
      const scope=(admin?'':'j.owner=? AND ')+'j.kind IN ('+kinds.map(()=>'?').join(',')+')'
      params.push(...kinds)
-     const from=' FROM studio_jobs j LEFT JOIN studio_profiles p ON p.version=j.version LEFT JOIN users u ON u.id=j.owner '
+     const from=' FROM '+resultsTable+' j LEFT JOIN studio_profiles p ON p.version=j.version LEFT JOIN users u ON u.id=j.owner '
      const fields="j.version AS channel,p.owner AS profileOwner,p.accountId,p.name,u.name AS submitter"
      const channels=admin?await db.prepare('SELECT DISTINCT '+fields+from+'WHERE '+scope+' ORDER BY submitter,p.name').all(...params):[]
      const publication=d.publication??'unpublished'
@@ -232,6 +239,7 @@ export function studioService(db,request,{protect,unprotect},kieKey,canvasOnly=t
      const total=(await db.prepare(publishedOutputs+'SELECT count(*) AS n'+filter).get(...params)).n
      const pages=Math.max(1,Math.ceil(total/12)),page=Math.min(pages,Math.max(1,parseInt(d.page)||1))
      const rows=await db.prepare(publishedOutputs+"SELECT j.*,pub.indices,CASE WHEN json_extract(cq.plan,'$.single')=1 THEN NULL ELSE cq.batch END AS batch,json_extract(cq.plan,'$.name') AS productName,"+fields+filter+' ORDER BY j.created DESC,j.id LIMIT 12 OFFSET ?').all(...params,(page-1)*12)
+     const canvasPending=rows.some(row=>['canvas:queued','canvas:preparing','canvas:sending','canvas:uncertain'].includes(row.status))
      if(!admin)return {canvasPending,channels:[],total,page,pages,jobs:rows.map(row=>({...publicJob(row),...(row.batch?{batch:row.batch,productName:row.productName}:{}),published:JSON.parse(row.indices||"[]"),kind:row.kind,active:!!row.accountId&&(row.profileOwner===s.id||ids.includes(row.channel))}))}
      for(const row of [...channels,...rows]){
        const share=delegated.find(a=>a.version===row.channel)

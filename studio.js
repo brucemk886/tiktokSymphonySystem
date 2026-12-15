@@ -602,8 +602,9 @@ function mountStudio(kind,html){
    submitting=true
    try{
      update()
-     message(imageMode?'正在加入队列…':'正在提交…')
+     message('正在提交…')
      const result=await call('create',{imageCount:imageCount(),variant:model?.value,official:officialMode(),prompt,type:typeName,productRefs,images:pictures,videos,duration:Number(el('duration')?.value)})
+     if(imageMode&&result.queued)window.dispatchEvent(new Event('image-submitted'))
      if(imageMode)return message(result.queued?'已提交，可在「生成结果」查看进度和图片。':'请在「生成结果」核对任务')
      credits(true)
      message(el('wait').checked?'任务已提交，当前页面每 15 秒更新一次进度':'任务已提交，可手动刷新结果')
