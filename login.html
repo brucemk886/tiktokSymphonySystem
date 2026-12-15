@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>登录 · 厦门云创TK自动化运营</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 15% 10%,#e1e0ff,transparent 50%),#f4f6fc;font:14px/1.6 "Microsoft YaHei",sans-serif;color:#1e2439}
+main{width:min(890px,92%);display:grid;grid-template-columns:46% 54%;background:white;border-radius:24px;box-shadow:0 24px 75px #30356118;overflow:hidden;margin:24px auto}
+section{background:linear-gradient(135deg,#4735d4,#8274ff);color:white;padding:42px;position:relative;overflow:hidden}
+b{display:inline-grid;place-items:center;width:42px;height:42px;background:white;color:#6052eb;border-radius:13px;font:bold italic 25px Arial}
+h1{font-size:25px;margin:27px 0 6px}small{letter-spacing:2px;color:#dfdeff;font:12px Arial}
+svg{display:block;width:110%;margin:26px -5% 0}
+form{padding:55px 12%;align-self:center}h2{margin:0;font-size:25px}p{margin:6px 0 24px;color:#747f95}
+label{display:block;margin:16px 0 6px;font-weight:600}
+input,button{font:inherit;border-radius:10px;width:100%;border:1px solid #dde0ee;padding:12px 14px;margin-top:7px;outline-color:#6555f2}
+button{background:#5c52ed;border:none;color:white;font-weight:bold;cursor:pointer}button:disabled{cursor:progress;opacity:.8}button:hover{background:#463ad4}
+#err{color:#bb4055;min-height:22px}#back{background:transparent;color:#5c52ed} [hidden]{display:none}
+@media(max-width:700px){main{display:block;max-width:440px}section{padding:24px}svg,small{display:none}h1{display:inline;font-size:18px;margin-left:12px}form{padding:30px}}
+</style></head>
+<body><main><section><b>Y</b><h1>厦门云创TK自动化运营</h1><small>TIKTOK　/　CREATOR STUDIO</small>
+<svg viewBox="0 0 440 220" class="scene" aria-hidden="true">
+<defs>
+<linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#a7b5ff"/></linearGradient>
+<linearGradient id="tile" x2=".9" y2="1"><stop stop-color="#aba9ff"/><stop offset=".5" stop-color="#6554f6"/><stop offset="1" stop-color="#3620bf"/></linearGradient>
+<linearGradient id="aqua" x2=".5" y2="1"><stop stop-color="#bcfff9"/><stop offset="1" stop-color="#31cee3"/></linearGradient>
+<filter id="shadow" x="-60%" y="-60%" width="220%" height="240%"><feDropShadow dx="4" dy="13" stdDeviation="10" flood-color="#302198" flood-opacity=".36"/></filter>
+</defs>
+<g fill="none" stroke="#fff" opacity=".45" transform="rotate(-16 235 116)"><ellipse cx="235" cy="116" rx="209" ry="74"/><ellipse cx="235" cy="116" rx="230" ry="88"/></g>
+<g filter="url(#shadow)">
+<g transform="translate(125 37) rotate(-14 60 70)"><rect width="118" height="148" rx="18" fill="url(#glass)" stroke="white"/><rect x="10" y="10" width="98" height="105" rx="12" fill="url(#aqua)"/><circle cx="37" cy="36" r="12" fill="#fff"/><path d="M10 98L45 59L66 80L82 65L108 86V115H10Z" fill="#edfaff"/></g>
+<g transform="translate(202 24) rotate(12 65 85)"><rect x="5" y="4" width="124" height="165" rx="24" fill="#4634cd"/><rect width="124" height="165" rx="24" fill="url(#glass)" stroke="white" stroke-width="2"/><rect x="8" y="8" width="108" height="149" rx="18" fill="url(#tile)"/><path d="M47 57Q47 50 54 54L91 77Q97 81 90 86L54 109Q47 113 47 106Z" fill="white"/><path d="M24 137H100" stroke="#ffffff55" stroke-width="4"/><path d="M24 137H61" stroke="white" stroke-width="4"/><circle cx="61" cy="137" r="4" fill="white"/></g>
+<g transform="translate(306 124) rotate(-12)"><rect width="70" height="57" rx="16" fill="url(#aqua)" stroke="#e5ffff"/><path d="M18 32V39M34 23V39M50 14V39" stroke="white" stroke-width="7" stroke-linecap="round"/></g>
+</g><path fill="white" d="M99 35Q100 55 119 56Q100 58 99 77Q97 58 78 56Q97 55 99 35M369 33Q370 45 382 46Q370 47 369 59Q367 47 356 46Q367 45 369 33"/>
+</svg>
+</section><form><h2>登录工作台</h2><p>请使用管理员分配的账号登录</p>
+<label id="accountLabel">账号<input name="name" required autocomplete="username" maxlength="32" placeholder="请输入账号"></label>
+<label><span>密码</span><input name="old" type="password" required autocomplete="current-password" maxlength="128" placeholder="请输入密码"></label>
+<label hidden>新密码<input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="128" placeholder="至少 10 个字符"></label>
+<label hidden>确认新密码<input name="confirm" type="password" autocomplete="new-password" maxlength="128"></label>
+<div role="alert" id="err"></div><button>登录</button><button type="button" id="back" hidden>返回登录</button></form></main>
+<script src="/login.js"></script></body></html>

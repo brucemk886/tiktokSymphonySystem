@@ -1,0 +1,12 @@
+{
+ "manifest_version":3,
+ "name":"厦门云创 · Symphony 单图",
+ "version":"2.0.0",
+ "permissions":["storage"],
+ "action":{"default_title":"在当前 Symphony 图片节点启用或关闭单图连接"},
+ "background":{"service_worker":"worker.js"},
+ "content_scripts":[
+   {"matches":["https://ads.tiktok.com/creative/creativestudio/*"],"js":["node.js"]},
+   {"matches":["https://xmyctk.com/*","https://www.xmyctk.com/*"],"js":["panel.js"]}
+ ]
+}

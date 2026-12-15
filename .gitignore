@@ -1,0 +1,14 @@
+.env
+.env.*
+node_modules/
+private/
+
+.wrangler/
+cloud/site.generated.mjs
+wrangler.jsonc
+*.sqlite
+*.sqlite-*
+*.dpapi
+*.log
+*.zip
+/check.png

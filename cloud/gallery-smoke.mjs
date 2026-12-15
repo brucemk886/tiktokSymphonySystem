@@ -1,0 +1,134 @@
+import {createRequire} from 'node:module'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const puppeteer=createRequire(import.meta.url)(process.env.UI_TEST)
+const browser=await puppeteer.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'})
+try{
+ const page=await browser.newPage()
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.setRequestInterception(true)
+ page.on('request',r=>r.url().startsWith('data:')?r.continue():r.abort())
+ await page.setContent(readFileSync('index.html','utf8').split('<script')[0])
+ await page.addStyleTag({path:'panel.css'})
+ await page.addScriptTag({path:'ui.js'})
+ await page.addScriptTag({content:`
+   const can=k=>k!=='history',isAdmin=false
+   account='mock'
+   targetsList=[1,2,3,4].map(n=>({value:'a'+n,label:'Account '+n}))
+   window.sent=[]
+   window.confirm=()=>true
+   window.dashboard=()=>{}
+   refresh=async()=>{}
+   $('results').hidden=false
+   window.addEventListener('hashchange',()=>{$('publish').hidden=location.hash!=='#publish';$('results').hidden=!$('publish').hidden})
+   api=async(path,d)=>{
+     if(path==='publish'){sent.push(d);if(sent.length===2)throw Error('mock fail');return {id:String(sent.length)}}
+     if(path!=='studio/results')throw Error(path)
+     return {page:1,pages:1,channels:[],total:5,jobs:Array.from({length:5},(_,i)=>({id:'p'+i,kind:'image',created:1,status:'completed',prompt:'Group '+i,urls:Array(4).fill('data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=')}))}
+   }
+ `})
+ await page.addScriptTag({path:'gallery.js'})
+ await page.addScriptTag({path:'results.js'})
+ await page.evaluate(()=>document.querySelectorAll('.pickGroup button').forEach(b=>b.click()))
+ await page.click('#batchGallery')
+ assert.equal(await page.$$eval('.gTable img',nodes=>nodes.length),20)
+ await page.click('.gNext')
+ await page.click('.gAll')
+ await page.evaluate(()=>{
+   const same=document.querySelector('.gCommon input[type=checkbox]')
+   const text=document.querySelectorAll('.gCommon input[type=text]')
+   text[0].value='图集标题'
+   text[1].value='厨房收纳盒'
+   text[2].value='新品收纳盒'
+   document.querySelector('.gCommon textarea').value='四篇通用文案'
+   same.click()
+   const link=Array.from(document.querySelectorAll('.gCommon input')).find(n=>n.placeholder.includes('tiktok.com'))
+   link.value='https://www.tiktok.com/@x/video/1234'
+   document.querySelector('.gPlan button').click()
+   document.querySelector('.gCustom input').value='override'
+ })
+ await page.click('.gNext')
+ const sent=await page.evaluate(()=>window.sent)
+ assert.equal(sent.length,4)
+ assert.equal(sent[0].videoTitle,'override')
+ for(const [i,t] of sent.entries()){
+   assert.equal(t.handle,'a'+(i+1))
+   assert.equal(t.kind,'image')
+   assert.equal(t.productId,'厨房收纳盒')
+   assert.equal(t.productTitle,'新品收纳盒')
+   assert.equal(t.videoDesc,'四篇通用文案')
+   assert.equal(t.videoId,'https://www.tiktok.com/@x/video/1234')
+   assert.deepEqual(t.sources,Array.from({length:5},(_,k)=>({id:'p'+k,index:i})))
+ }
+ await page.click('.gRetry')
+ const again=await page.evaluate(()=>window.sent)
+ assert.equal(again.length,5)
+ assert.deepEqual(again[4],again[1])
+ await page.click('.gClose')
+ await page.evaluate(()=>{
+   const checks=document.querySelectorAll('.pickMedia input')
+   checks[2].click();checks[1].click()
+ })
+ await page.click('#publishSelected')
+ await page.waitForSelector('#publish:not([hidden]) #pickedStrip img',{timeout:3000})
+ assert.equal(await page.evaluate(()=>location.hash),'#publish')
+ assert.equal(await page.$$eval('dialog[open]',nodes=>nodes.length),0)
+ assert.equal(await page.$$eval('#pickedStrip img',nodes=>nodes.length),2)
+ await page.click('#pickedStrip button[title=后移]')
+ await page.evaluate(()=>{
+   $('galleryTitle').value='新图集'
+   $('productTitle').value='商品显示'
+   $('sameSound').click();$('soundLink').value='1234'
+   selectedTarget=targetsList[0];trigger.disabled=false
+ })
+ await page.click('#submitBtn')
+ const direct=await page.evaluate(()=>sent.at(-1))
+ assert.equal(direct.kind,'image')
+ assert.equal(direct.videoTitle,'新图集')
+ assert.equal(direct.videoId,'1234')
+ assert.equal(direct.productTitle,'商品显示')
+ assert.deepEqual(direct.sources.map(t=>t.index),[1,2])
+ assert.equal(await page.evaluate(()=>$('photoFields').hidden),true)
+ await page.evaluate(()=>{
+   $('history').hidden=false
+   records=[{id:'987',kind:'image',name:'@demo',scheduleAt:1770000000,status:2,gallery:{videoTitle:'测试图集',videoDesc:'示例文案',sameVideoVolume:0}}]
+   api=async()=>{window.unexpectedQuery=true;throw Error('意外请求')}
+   render()
+ })
+ await page.click('#historyList button')
+ await page.waitForSelector('#publicationDetail dl',{timeout:3000})
+ assert.equal(await page.evaluate(()=>!!window.unexpectedQuery),false)
+ await page.evaluate(()=>{records[0].status=3;updateSummary();render()})
+ const details=await page.$eval('#publicationDetail',el=>el.innerText)
+ for(const text of ['已完成','示例文案','测试图集','0%'])assert.ok(details.includes(text))
+ assert.ok(await page.$eval('#historyList',el=>el.innerText.includes('已完成')))
+ await page.evaluate(()=>{
+   historyDialog.close()
+   $("home").hidden=true;window.scrollTo(0,0)
+   $('publish').hidden=true
+   $('heading').textContent='发布记录'
+   records=Array.from({length:60},(_,i)=>({
+     id:'6504710222852976'+String(100+i),name:i===1?'@demo_store_with_a_long_name_2026':'@shop_demo_'+(i+1),
+     scheduleAt:1797240485-i*60,status:[2,3,4,1,7][i%5],kind:i%2?'movie':'image',
+     failDesc:i%5===2?'网络连接超时，请检查发布设备的网络设置':'',gallery:{},shareLink:i%5===1?'https://example.org/test':''
+   }))
+   render()
+ })
+ for(const width of [1280,1440,1920]){
+   await page.setViewport({width,height:900})
+   const layout=await page.evaluate(()=>{
+     const list=$('historyList')
+     list.scrollTop=120;render()
+     const result=[list.scrollWidth-list.clientWidth,list.scrollTop,...Array.from(list.querySelectorAll('tbody tr:first-child td')).map(td=>td.scrollWidth-td.clientWidth)]
+     list.scrollTop=0
+     return result
+   })
+   assert.deepEqual(layout,[0,120,0,0,0,0,0,0])
+   if(width===1440&&process.env.HISTORY_PREVIEW)await page.screenshot({path:process.env.HISTORY_PREVIEW,clip:{x:232,y:120,width:1190,height:500}})
+ }
+ assert.deepEqual(errors,[])
+ console.log('gallery UI passed, 20 images, 4 posts, 4 accounts, overrides, direct photo navigation and reorder')
+}finally{await browser.close()}
+
+

@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "lib0": "^0.2.121",
+    "mp4-muxer": "^5.2.2",
+    "scrypt-js": "^3.0.1",
+    "undici": "^7.30.5",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33"
+  }
+}

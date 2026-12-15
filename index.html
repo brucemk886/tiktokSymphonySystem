@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>厦门云创TK自动化运营</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f8;color:#172725;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}header{background:white;border-bottom:1px solid #dde5e4}nav,main{width:min(1100px,92%);margin:auto}nav,.row{display:flex;align-items:center;gap:12px}nav{height:72px}b{font-size:20px}i{display:grid;place-items:center;width:35px;height:35px;color:#152e29;background:#65e5bd;border-radius:11px;font-style:normal;font-size:18px}small,p,span{color:#697875;font-size:13px}nav span{border-left:1px solid #ddd;padding-left:18px;margin-left:6px}.end{margin-left:auto}button,input,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #dae2e1;border-radius:9px;padding:10px 13px}input,textarea,select{width:100%;accent-color:#00866b}input[type=checkbox]{width:auto}button{cursor:pointer;white-space:nowrap;font-weight:600;padding:8px 15px}button:hover,.drop:hover{border-color:#009577}button:disabled{opacity:.5;cursor:default}.green,.selected{color:#00785f;background:#e4f8f1;border-color:#a2dec9}h1{margin:32px 0 20px;font-size:27px}h2{margin:0;font-size:17px}section,dialog{background:white;border:1px solid #e1e7e6;border-radius:18px;padding:26px;box-shadow:0 3px 8px #18342f04}form{display:grid;grid-template-columns:1.85fr 1fr;gap:22px}label,.label{display:block;font-weight:600;margin:20px 0 8px}textarea{resize:vertical;min-height:115px}.drop{display:grid;place-content:center;text-align:center;cursor:pointer;border:1.5px dashed #b4cec7;background:#f7fbfa;min-height:134px;border-radius:12px;color:#00785f;overflow-wrap:anywhere;padding:10px}.drop strong{font-size:26px}a{color:#007d66}.primary{background:#047e66;color:white;border:0;padding:13px;width:100%;margin-top:18px}.phone{background:radial-gradient(ellipse at 95% 45%,#276c63,transparent 58%),linear-gradient(155deg,#122c30,#0d151a);aspect-ratio:9/16;max-width:260px;margin:20px auto 0;border-radius:22px;position:relative;color:white;overflow:hidden;isolation:isolate}.phone video,.art{width:100%;height:100%;position:absolute;object-fit:contain;inset:0;z-index:-1}.phone video[src]{background:black}.top{text-align:center;padding:18px;font-size:12px}.bottom{position:absolute;inset:auto 0 0;padding:40px 18px 20px;background:linear-gradient(transparent,#0009);font-size:13px}.bottom div{white-space:pre-wrap;overflow-wrap:anywhere;max-height:84px;overflow:hidden}.actions{position:absolute;right:14px;bottom:27%;font-size:22px;text-align:center;line-height:2}.center{position:absolute;top:43%;text-align:center;width:100%;color:#d3f4eb}.center button{border-radius:50%;background:#ffffff22;color:white;width:50px;height:50px;border-color:#ffffff66}article{border-top:1px solid #eee;margin-top:15px;padding-top:15px;overflow-wrap:anywhere}dialog{width:min(420px,94%)}dialog::backdrop{background:#102e2966}#msg,#err{color:#a34724;overflow-wrap:anywhere}main{padding-bottom:40px}[hidden]{display:none!important}@media(max-width:760px){form{grid-template-columns:1fr}nav span,#zone{display:none}section{padding:18px}.row{flex-wrap:wrap}select{flex:1;min-width:125px}}
+</style><link rel="stylesheet" href="/panel.css">
+<aside><div class="brand"><i>Y</i><div>厦门云创<small>TK自动化运营</small></div></div><div id="menu"></div><footer>●　本地工作空间</footer></aside>
+<header><nav><strong>厦门云创TK自动化运营</strong><button id="connect" class="end">检查连接中…</button><button id="profile"></button><button id="logout">退出</button></nav></header>
+<main>
+<div class="row"><h1 id="heading">运营概览</h1><small class="end" id="zone"></small></div>
+<div id="home">
+<div class="hero">
+<div class="tag">TIKTOK　/　CREATOR STUDIO</div><h2>内容创作工作台</h2>
+<p>使用 Symphony 创作图片和视频，安排下一次发布。</p>
+<div class="row"><a href="#publish">＋　发布视频</a><a href="#image">图片生成</a><a href="#movie">视频生成</a></div>
+<svg viewBox="0 0 440 220" class="scene" aria-hidden="true">
+<defs>
+<linearGradient id="glass" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#a7b5ff"/></linearGradient>
+<linearGradient id="tile" x2=".9" y2="1"><stop stop-color="#aba9ff"/><stop offset=".5" stop-color="#6554f6"/><stop offset="1" stop-color="#3620bf"/></linearGradient>
+<linearGradient id="aqua" x2=".5" y2="1"><stop stop-color="#bcfff9"/><stop offset="1" stop-color="#31cee3"/></linearGradient>
+<filter id="shadow" x="-60%" y="-60%" width="220%" height="240%"><feDropShadow dx="4" dy="13" stdDeviation="10" flood-color="#302198" flood-opacity=".36"/></filter>
+</defs>
+<g fill="none" stroke="#fff" opacity=".45" transform="rotate(-16 235 116)"><ellipse cx="235" cy="116" rx="209" ry="74"/><ellipse cx="235" cy="116" rx="230" ry="88"/></g>
+<g filter="url(#shadow)">
+<g transform="translate(125 37) rotate(-14 60 70)"><rect width="118" height="148" rx="18" fill="url(#glass)" stroke="white"/><rect x="10" y="10" width="98" height="105" rx="12" fill="url(#aqua)"/><circle cx="37" cy="36" r="12" fill="#fff"/><path d="M10 98L45 59L66 80L82 65L108 86V115H10Z" fill="#edfaff"/></g>
+<g transform="translate(202 24) rotate(12 65 85)"><rect x="5" y="4" width="124" height="165" rx="24" fill="#4634cd"/><rect width="124" height="165" rx="24" fill="url(#glass)" stroke="white" stroke-width="2"/><rect x="8" y="8" width="108" height="149" rx="18" fill="url(#tile)"/><path d="M47 57Q47 50 54 54L91 77Q97 81 90 86L54 109Q47 113 47 106Z" fill="white"/><path d="M24 137H100" stroke="#ffffff55" stroke-width="4"/><path d="M24 137H61" stroke="white" stroke-width="4"/><circle cx="61" cy="137" r="4" fill="white"/></g>
+<g transform="translate(306 124) rotate(-12)"><rect width="70" height="57" rx="16" fill="url(#aqua)" stroke="#e5ffff"/><path d="M18 32V39M34 23V39M50 14V39" stroke="white" stroke-width="7" stroke-linecap="round"/></g>
+</g><path fill="white" d="M99 35Q100 55 119 56Q100 58 99 77Q97 58 78 56Q97 55 99 35M369 33Q370 45 382 46Q370 47 369 59Q367 47 356 46Q367 45 369 33"/>
+</svg></div>
+<div class="metrics" id="metrics"></div>
+<div class="split"><section><div class="row"><h2>最近发布</h2><a class="end" href="#history">全部记录　→</a></div><div id="recent"></div></section>
+<section><h2>任务分布</h2><div id="distribution"></div></section></div>
+</div>
+<div id="results" hidden>
+<section class="resultTools">
+<div class="row"><select id="resultAccount" aria-label="生成账号"></select><select id="resultSource" aria-label="生成来源"><option value="">全部来源</option><option value="queue">批量队列</option><option value="single">单独生成</option></select><select id="resultKind" aria-label="素材类型"><option value="">全部类型</option></select><select id="resultPublication" aria-label="发布状态"><option value="unpublished">未发布</option><option value="published">已发布</option><option value="all">全部状态</option></select><button id="resultRefresh" class="green">刷新进度</button></div>
+<div class="row" id="selectionBar" hidden><span id="selectedCount"></span><button id="clearSelected" class="end">清空</button><button id="batchGallery" hidden>分组配图</button><button id="publishSelected">发布</button></div>
+<div role="status" id="resultNotice"></div>
+</section>
+<div id="resultCards"></div>
+<div class="row resultPager"><button id="resultPrev">上一页</button><span id="resultPage"></span><button id="resultNext">下一页</button></div>
+</div>
+<div id="products" hidden></div><div id="topics" hidden></div><div id="queue" hidden></div>
+<div id="profiles" hidden></div>
+<div id="image" hidden></div>
+<div id="movie" hidden></div>
+<div hidden id="publish">
+<form id="editor"><section>
+<div class="row"><h2 id="materialHeading">视频素材</h2><button type="button" id="switchVideo" class="end" hidden>切换到视频</button><button type="button" class="end green" id="mode">使用链接</button></div>
+<div id="pickedPreview" hidden><div class="row"><strong id="pickedLabel"></strong><button class="end" type="button" id="replacePicked">更换素材</button></div><div id="pickedStrip"></div></div>
+<label class="drop" id="drop"><strong>⇧</strong><div id="filename">点击选择或拖入视频</div><small>MP4 · 最大 500 MB</small><input type="file" hidden id="file" accept=".mp4"></label>
+<input type="url" hidden id="url" placeholder="粘贴可直接下载的 HTTPS 视频地址" style="margin-top:14px">
+<div id="photoFields" hidden>
+<label for="galleryTitle">图集标题 <small id="galleryCount">0 / 90</small></label>
+<input id="galleryTitle" maxlength="90" placeholder="请添加标题">
+</div>
+<label for="caption"><strong id="descLabel">视频文案</strong> <span style="float:right" id="count">0 / 4000</span></label>
+<textarea maxlength="4000" id="caption" placeholder="写下视频描述，添加 #话题"></textarea>
+<label for="publishAccount">TikTok 发布账号</label>
+<div class="row">
+<div id="publishPicker">
+<button type="button" id="publishAccount" aria-haspopup="listbox" aria-expanded="false" aria-controls="accountChoices" disabled>请先连接 GeeLark</button>
+<div id="accountPopup" hidden>
+<button type="button" id="accountBack" hidden></button>
+<input type="search" id="accountSearch" autocomplete="off" aria-label="搜索发布账号" aria-controls="accountChoices">
+<div id="accountChoices" role="listbox" aria-label="可用发布账号"></div>
+</div>
+</div><button type="button" id="reload">刷新</button></div>
+<small id="publishHint"></small>
+<label for="productId">商品ID或商品标题 <span>（选填）</span></label>
+<input id="productId" type="text" maxlength="200" placeholder="请填写商品ID或商品标题">
+<label for="productTitle">视频内商品标题 <span>（选填）</span></label>
+<input id="productTitle" type="text" maxlength="200" placeholder="请添加商品展示标题">
+<div id="photoSound" hidden>
+<label><input type="checkbox" id="sameSound"> 拍同款</label>
+<div id="soundOptions" hidden>
+<label for="soundLink">TikTok 视频链接或 ID</label>
+<input id="soundLink" placeholder="https://www.tiktok.com/@…/video/…">
+<label for="soundVolume">同款音量（%）</label>
+<input type="number" id="soundVolume" min="0" max="100" value="80" disabled>
+</div></div>
+<label>发布时间</label><div class="row"><button type="button" id="now" class="selected">立即发布</button><button type="button" id="later">定时发布</button><input type="datetime-local" id="date" hidden style="flex:1"></div>
+<label><input type="checkbox" id="ai"> 标记为 AI 生成内容</label>
+<button class="primary" id="submitBtn">连接 GeeLark 后发布</button><div id="msg" role="status"></div></section>
+<section><div class="row"><h2 id="mediaPreviewHeading">视频预览</h2><small class="end">9 : 16</small></div>
+<div class="phone"><svg class="art" viewBox="0 0 260 462" id="art"></svg><img id="photoPreview" hidden referrerpolicy="no-referrer" alt="图集预览"><video id="video" playsinline loop></video><div class="top">关注　｜　 <strong>推荐</strong></div><div class="center"><button type="button" id="play">▶</button><div id="hint">等待添加视频</div></div><div class="actions">♡<br>◉<br>➤</div><div class="bottom"><strong id="name">@ TikTok</strong><div id="copy">视频文案将在这里显示</div>♫　原声</div></div>
+<p style="text-align:center">预览仅供参考 · 请确认目标账号</p></section></form>
+</div><section id="history" hidden><div class="row"><h2>发布记录</h2><small>当前用户 · 最近 100 条</small><small role="status" id="historySync"></small><button id="refresh" class="end">刷新状态</button></div><div id="historyList" tabindex="0" role="region" aria-label="发布记录表格"><p>暂无发布记录</p></div></section>
+<div id="videos" hidden>
+<section><h2>作品表现</h2><p>手动录入 TikTok 作品的累计数据，保存在当前用户下。再次录入相同作品链接可更新数据。</p>
+<form id="entry"><input name="link" type="url" required placeholder="作品链接 https://…" pattern="https://.+" aria-label="作品链接"><input name="author" required placeholder="@账号" aria-label="账号"><input type="number" name="views" min="0" required placeholder="播放" aria-label="播放"><input type="number" name="likes" min="0" required placeholder="点赞" aria-label="点赞"><input type="number" name="comments" min="0" required placeholder="评论" aria-label="评论"><input type="number" name="shares" min="0" required placeholder="分享" aria-label="分享"><button class="green">保存</button></form></section>
+<div id="totals" class="metrics"></div><section id="works"></section></div>
+<section id="accounts" hidden><div class="row"><h2>TikTok 账号数据</h2><button class="end" id="syncAccounts">刷新</button></div>
+
+<div class="row" id="sources"><button id="directory" class="selected">TikTok 账号</button><button id="numbers">账号统计</button></div>
+<p id="sourceNote"></p><form id="query"><input id="search" placeholder="搜索账号" aria-label="搜索账号"><input type="date" id="day" aria-label="查询日期"><button class="green">查询数据</button></form><div id="stats"></div><div class="row" id="pager" hidden><button id="prev">上一页</button><small id="pages"></small><button id="next">下一页</button></div></section>
+<section id="devices" hidden>
+<div class="row"><h2>GeeLark 云手机</h2><small id="deviceTotal"></small><button class="end green" id="manageGroups">分组管理</button><button id="syncDevices">刷新列表</button></div>
+<p>设备名称来自 GeeLark。绑定账号来自本面板的用户权限设置，实际登录账号请在云手机中确认。</p>
+<div id="deviceTable" style="overflow:auto"></div>
+<div class="row" id="devicePager" hidden><button id="backPage">上一页</button><small id="devicePage"></small><button id="forwardPage">下一页</button></div>
+</section>
+<section id="users" hidden><div class="row"><h2>用户与权限</h2><button class="end green" id="createUser">＋ 新增用户</button></div><p>管理员拥有全部权限。新增普通用户后，请点击「分配权限」选择功能和账号。重置密码或调整权限后，该用户需要重新登录。</p><div id="userTable"></div></section>
+</main>
+<dialog id="manage"><form id="userForm">
+<h2 id="formTitle"></h2>
+<label id="usernameLabel">登录账号<input name="username" maxlength="32" required autocomplete="off"></label>
+<label id="roleLabel">角色<select name="role"><option value="user">普通用户</option><option value="admin">管理员</option></select></label>
+<label id="oldLabel">当前密码<input name="old" type="password" required autocomplete="current-password"></label>
+<label>新密码<input name="password" type="password" required minlength="10" maxlength="128" placeholder="至少 10 个字符" autocomplete="new-password"></label>
+<label>确认密码<input name="confirm" type="password" required autocomplete="new-password"></label>
+<p id="userError" role="alert"></p><button class="primary">确认保存</button><button type="button" id="cancel">取消</button>
+</form></dialog>
+<dialog id="settings"><form id="login" style="display:block"><div class="row"><h2>连接 GeeLark</h2><button type="button" class="end" id="close">×</button></div><p>在 GeeLark 客户端的 GeeHub → API 获取 Token。验证成功后可自动恢复。更换或移除连接会影响使用该连接的用户。</p><input id="token" type="password" required autocomplete="off" placeholder="粘贴 API Token"><label><input type="checkbox" id="remember" checked> 在此电脑加密保存，重启后自动恢复</label><p id="connectionInfo"></p><div id="err" role="alert"></div><button class="primary">验证并加载云手机</button><div class="row" style="margin-top:12px"><button type="button" id="retryConnection" hidden>重新同步</button><button type="button" id="disconnect" hidden>移除连接</button></div></form></dialog>
+<dialog id="groupsDialog">
+<div class="row"><h2>账号分组管理</h2><button class="green end" id="newGroup">＋ 新建分组</button><button id="closeGroups">关闭</button></div>
+<p>分组仅用于面板授权，不会改动 GeeLark 原有分组。修改成员会同步影响已授权的用户。</p>
+<div id="groupRows"></div><div id="groupNotice" role="status"></div>
+</dialog>
+<dialog id="groupEditor">
+<div class="row"><h2 id="groupTitle">新建分组</h2><button class="end" id="cancelGroup">取消</button></div>
+<label for="groupName">分组名称</label><input id="groupName" maxlength="40" placeholder="例如 美区带货一组">
+<label for="memberSearch">选择云手机与账号</label><input type="search" id="memberSearch" placeholder="搜索账号、设备名、编号、ID、备注或 GeeLark 分组">
+<p>用户名根据设备名预填，请核对云手机实际登录的 TikTok 账号，可直接修改。</p>
+<div class="row"><button id="selectMatches">全选搜索结果</button><button id="onlyChosen">只看已选</button><small class="end" id="memberCount"></small></div>
+<div id="memberRows"></div><div role="alert" id="memberError"></div><button class="primary" id="saveGroup">保存分组</button>
+</dialog>
+<dialog id="rightsDialog"><form id="rightsForm">
+<div class="row"><h2 id="rightsTitle"></h2><button type="button" id="closeRights" class="end">取消</button></div>
+<h3>功能权限</h3><div id="checks"></div>
+<h3>共享 TikTok Symphony 账号</h3>
+<p>仅可使用勾选的共享账号生成素材，消耗对应账号积分。还需开启图片或视频生成功能。</p>
+<div id="studioShares"></div>
+<h3>发布账号分组</h3><p id="binding"></p>
+<label id="bindRow" hidden><input id="bind" type="checkbox"> 改用当前 GeeLark 连接，重新选择账号</label>
+<input type="search" id="groupSearch" placeholder="搜索分组名称或账号" aria-label="搜索账号分组">
+<div id="choices"></div><label id="legacyRow" hidden><input type="checkbox" id="keepDirect"> <span id="legacyLabel"></span></label>
+<p id="groupSummary"></p><p>分组可多选，账号自动去重。保存后用户需重新登录。</p>
+<div id="rightsError" role="alert"></div><button class="primary">保存权限</button>
+</form></dialog>
+<script src="/ui.js"></script><script src="/panel.js"></script><script src="/products.js"></script><script src="/topics.js"></script><script src="/studio.js"></script><!--creative--><script src="/gallery.js"></script><script src="/results.js"></script></html>
+

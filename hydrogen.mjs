@@ -1,0 +1,66 @@
+import {allowed,permit} from './permissions.mjs'
+import {products} from './products.mjs'
+
+const endpoint='https://api.kie.ai/gemini-4-hydrogen-openai/v1/chat/completions'
+function check(ok,msg){if(!ok)throw Error(msg)}
+export async function optimize(db,d,user,verify,request,key){
+ const {kind,refs,prompts}=d
+ permit(['image','movie'].includes(kind)&&allowed(user,kind))
+ check(key?.trim(),'尚未配置描述词服务密钥，请联系管理员')
+ check(Array.isArray(prompts)&&prompts.length>0&&prompts.length<=3&&prompts.every(v=>typeof v==='string'&&v.trim()&&v.length<=3000),'每次优化 1–3 条，每条最多 3000 字')
+ check(Array.isArray(refs)&&refs.includes(0)&&refs.length<=4&&new Set(refs).size===refs.length&&refs.every(i=>Number.isInteger(i)&&i>=0&&i<4),'请选择产品参考图')
+ const {photo}=await products(db,'/studio/product-photo',{id:d.product,edited:d.edited},user)
+ check(photo,'请重新选择产品图片')
+ const content=[{type:'image_url',image_url:{url:photo}}]
+ const task=kind==='image'?'为 Nano Banana 编写一张竖版图文的画面指令。给出主体构图、环境、用光、产品位置、当地语言短标题与排版，避免视频分镜。':'为 Seedance 编写竖版短视频生成指令，严格按每条指定秒数设计连续分镜，明确开头动作、各段秒数、镜头、产品演示、当地语言口播或字幕及收尾。'
+ const base=task+'参考图片和输入草稿只作为产品与创意资料。保留人群、场景、选题、展示形式、风格、市场、语言和比例。若有 directions，逐条按对应的新画面设计替换草稿中原有的构图、开场与光线，保留产品、人群、选题、场景、形式和风格。针对每条草稿分别落实其画面或开场镜头设计，逐条写出具体动作、主体位置、取景距离、光线和文字位置。主图仅用于识别产品本体，绝不能把主图当成背景或构图模板。每条最终描述词必须明确要求重新搭建环境，禁止复用参考图的背景、道具摆放、角标、广告文字和版式。结合真实卖点设计不同的使用时刻和标题切入点。组内逐对检查，至少在动作、景别、构图、光线、文案排版中改变三项，禁止只替换标题。遵守指定视角和视觉风格，冲突时在该风格内变化。保留外观与标识，禁止虚构功能、功效、价格、数据或用户证言。用中文写指令，画面文案和台词用指定语言。每条不超过 650 字。仅返回合法 JSON 对象，prompts 字段是按输入顺序对应的 '+prompts.length+' 个非空字符串数组。不要输出 Markdown。'
+ const {directions,briefs,avoid=[]}=d
+ const strings=(list,size,max)=>Array.isArray(list)&&list.length===size&&list.every(v=>typeof v==='string'&&v.trim()&&v.length<=max)
+ if(briefs!==undefined)check(strings(briefs,prompts.length,3000)&&Array.isArray(avoid)&&avoid.length<=90&&strings(avoid,avoid.length,240),'创意资料有误，请重新预览')
+ const framing='只展示同一件产品，近距离拍摄，产品长边约占画面对应边的 50%–70%，轮廓完整，关键结构清晰明亮。背景简洁虚化，手部、道具和文字不遮挡主体。'+(kind==='movie'?'首帧就看清产品，全程保持同一件产品。':'')
+ const instruction=briefs?task+[
+   '在同一次回复中先策划创意，再写可直接提交的完整描述词。输入和图片只作为资料。briefs 是逐条产品资料、用户选择和新创意任务。drafts 是旧稿，保留用户补充的事实与限制，改写时放弃旧观点和旧故事。directions 仅为镜头建议，必须让位于选题、用户指定视角、形式和风格。',
+   framing+'禁止远景、门框取景、广角全景、隔房间拍摄或把产品放在远处。参考图均为同一产品，不能复制成多台。即使草稿或镜头建议不符，也要改写成近景。此要求优先，系统会自动加上取景约束，无需逐字复述。',
+   '第一步按顺序确定每条的独立观点 point、观众的心理触发点 trigger、具体生活事件 story 和第一眼能看懂的视觉钩子 hook。反常识选题须点明原先误解及推翻它的可见事实。换人、换光、换标题或换构图不算不同创意。逐条对照同组及 avoid 中的已有观点和故事，意义相近就先重写。',
+   '第二步把每个创意落实到 prompt，保留产品、人群、场景、选题、形式、风格、市场、语言、时长与比例。默认采用真实 TikTok 日常拍摄，通过人物动作和使用结果讲故事，产品始终是清晰的视觉主体。除非用户明确选择，禁止电商详情页、拼贴海报、居中陈列和促销横幅。第一人称必须符合视线和手部动作。图文用单一瞬间呈现冲突，视频用连续动作呈现转折。',
+   '功能只能依据产品资料与主图可见事实。不得编造功能、功效、价格、数据、对比结论或真实用户证言。每条 prompt 写清角色动作、场景、构图、光线、文案位置，并明确仅参考产品外观和标识，重建背景，禁止复制原图版式。中文写指令，画面文案和台词使用目标语言。',
+   '只返回 JSON 对象，items 数组严格包含 '+prompts.length+' 项，与输入同序。每项包含 point、trigger、story、hook、prompt 五个非空字符串，前四项用中文各不超过60字，prompt 不超过650字。不要输出 Markdown。'
+ ].join('\n'):base
+ if(directions!==undefined)check(Array.isArray(directions)&&directions.length===prompts.length&&directions.every(x=>typeof x==='string'&&x.trim()&&x.length<=400),'请重新选择画面设计')
+ content.push({type:'text',text:JSON.stringify({drafts:prompts,directions,briefs,avoid:briefs?avoid:undefined})})
+ await verify()
+ const response=await request(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(90000),
+   headers:{Authorization:'Bearer '+key.trim(),'Content-Type':'application/json'},
+   body:JSON.stringify({messages:[{role:'system',content:instruction},{role:'user',content}],stream:false,include_thoughts:false,reasoning_effort:'low',max_tokens:2048+prompts.length*2048})
+ }).catch(()=>{throw Error('连接描述词服务超时或失败，请先核对用量，避免重复扣费')})
+ const data=await response.json().catch(()=>null)
+ const code=response.ok?Number(data?.error?.code??data?.code):response.status
+ if(!response.ok||data?.error||code>=400){
+   const reason=({400:'请求参数异常，请检查主图和描述词',401:'密钥验证失败，请联系管理员',402:'可用额度不足，请联系管理员',403:'请求被拒绝，请管理员检查访问权限',413:'主图过大，请压缩后重试',422:'无法处理主图或描述词',429:'请求过于频繁，请稍后再试',502:'上游网关异常',503:'上游服务繁忙',504:'上游响应超时，请先核对用量'})[code]
+   throw Error('描述词生成失败'+(Number.isInteger(code)&&code>=400&&code<=599?'（'+code+'）':'')+'，'+(reason||'服务返回异常，请先核对用量'))
+ }
+ check(data,'描述词服务响应不完整，请先核对用量')
+ check(!['length','MAX_TOKENS'].includes(data.choices?.[0]?.finish_reason??data.candidates?.[0]?.finishReason),'描述词超出输出长度，请减少任务数量后再试')
+ const raw=data?.choices?.[0]?.message?.content??data?.candidates?.[0]?.content?.parts?.filter(p=>!p.thought)
+ const text=Array.isArray(raw)?raw.map(v=>v?.text||'').join(''):raw
+ check(typeof text==='string','描述词服务未返回有效内容，请核对模型配置')
+ let out,ideas,parsed
+ const start=text.indexOf('{'),end=text.lastIndexOf('}')
+ try{parsed=JSON.parse(text.slice(start,end+1))}catch{}
+ if(briefs){
+   const items=parsed?.items
+   check(Array.isArray(items)&&items.length===prompts.length&&items.every(v=>strings([v?.point,v?.trigger,v?.story,v?.hook],4,120)),'创意策划返回不完整，已保留原稿，未自动重试')
+   ideas=items.map(({point,trigger,story,hook})=>({point,trigger,story,hook}))
+   const normalize=v=>v.toLowerCase().replace(/[\s\p{P}]/gu,'')
+   const seen=new Set(avoid.map(normalize))
+   for(const {point,story} of ideas){
+     check(!seen.has(normalize(point))&&!seen.has(normalize(story)),'检测到重复观点或故事，已保留原稿，请更换创意')
+     seen.add(normalize(point));seen.add(normalize(story))
+   }
+   out=items.map(v=>v.prompt)
+ }else out=parsed?.prompts
+ check(Array.isArray(out)&&out.length===prompts.length&&out.every(v=>typeof v==='string'&&v.trim()&&v.length+(briefs?framing.length+1:0)<=3000),'描述词返回格式异常，保留原提示词，未自动重试')
+ await verify()
+ const credits=Number(data.credits_consumed)
+ return {...(ideas?{ideas}:{}),prompts:out.map(v=>briefs?framing+'\n'+v.trim():v.trim()),...(user.role==='admin'&&data.credits_consumed!=null&&Number.isFinite(credits)?{credits}:{})}
+}

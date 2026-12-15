@@ -1,0 +1,195 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {stationSchema,station,enqueueImage} from './canvas-queue.mjs'
+import {batchSchema,drain,batches} from './batch.mjs'
+import {productSchema} from './products.mjs'
+function fixture(t){
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ for(const sql of [stationSchema,productSchema,...batchSchema])db.exec(sql)
+ db.exec(`CREATE TABLE users(id TEXT,role TEXT,enabled INT,reset INT);
+ CREATE TABLE permissions(owner TEXT,settings TEXT);
+ CREATE TABLE studio_profiles(owner TEXT,accountId TEXT,version TEXT,web INT,mode TEXT,enabled INT);
+ CREATE TABLE studio_jobs(id TEXT PRIMARY KEY,owner TEXT,kind TEXT,version TEXT,remote TEXT,prompt TEXT,created INT,status TEXT,urls TEXT,vids TEXT);
+ INSERT INTO users VALUES('admin','admin',1,0),('u','user',1,0),('v','user',1,0);
+ INSERT INTO studio_profiles VALUES('admin','a','first',1,'agent',0),('admin','b','second',1,'seedance',1);`)
+ const user={id:'u',role:'user',policy:{features:['image'],studioIds:['first','second']}}
+ db.prepare('INSERT INTO permissions VALUES(?,?)').run('u',JSON.stringify(user.policy))
+ const admin={id:'admin',role:'admin'}
+ const balances={a:2,b:9}
+ const call=(accountId,op,d={},s=admin)=>station(db,'/studio/canvas-'+op,{...d,accountId},s,async()=>{},async()=>balances[accountId])
+ return {db,user,balances,call}
+}
+test('shared queue prefers primary, switches at zero, preserves ownership and never uses regular image API',async t=>{
+ const {db,user,balances,call}=fixture(t)
+ const item=await enqueueImage(db,{prompt:'photo'},user)
+ let charged=0
+ await drain(db,()=>charged++)
+ assert.equal(charged,0)
+ await assert.rejects(call('a','poll',{},user))
+ const a=await call('a','poll')
+ assert.equal(a.id,item.id)
+ assert.ok((await call('b','poll')).waiting)
+ balances.a=0
+ assert.equal((await call('a','start',a)).started,false)
+ const b=await call('b','poll')
+ assert.equal(b.id,item.id)
+ assert.ok((await call('b','start',b)).started)
+ await assert.rejects(call('b','start',b))
+ await assert.rejects(call('a','finish',a))
+ const url='https://image.tiktokcdn.com/test.jpeg'
+ await call('b','finish',{...b,url})
+ await call('b','finish',{...b,url})
+ const results=db.prepare('SELECT * FROM studio_jobs').all()
+ assert.equal(results.length,1)
+ assert.equal(results[0].owner,'u')
+ assert.equal(results[0].version,'second')
+ assert.deepEqual(JSON.parse(results[0].urls),[url])
+ const data=await batches(db,'/studio/batch-list',{},user)
+ assert.equal(data.rows[0].state,'completed')
+ assert.equal(data.rows[0].plan.claim,undefined)
+})
+test('product references survive handoff, revoked permissions block dispatch',async t=>{
+ const {db,user,call}=fixture(t)
+ const photo='data:image/jpeg;base64,/9j/AA=='
+ db.prepare("INSERT INTO products(id,edited,name,photo) VALUES('p',1,'test',?)").run(JSON.stringify([{photo},{photo:'other'}]))
+ await enqueueImage(db,{prompt:'photo',productRefs:[{id:'p',edited:1}]},user)
+ const a=await call('a','poll')
+ assert.deepEqual(a.files,[photo])
+ db.exec("DELETE FROM permissions")
+ assert.equal((await call('a','start',a)).started,false)
+ assert.ok((await call('b','poll')).waiting)
+})
+test('multiple tabs claim once and unknown submissions stay blocked',async t=>{
+ const {db,user,call}=fixture(t)
+ await enqueueImage(db,{prompt:'photo'},user)
+ const claims=await Promise.all([call('a','poll'),call('a','poll')])
+ assert.equal(claims.filter(c=>c.id).length,1)
+ const job=claims.find(c=>c.id)
+ await call('a','start',job)
+ await call('a','abort',job)
+ assert.ok((await call('b','poll')).waiting)
+ assert.equal(db.prepare('SELECT state FROM creative_queue').get().state,'uncertain')
+})
+
+import {studioService} from './studio-service.mjs'
+test('production create and batch use the product main image, then appear in separate scoped results',async t=>{
+ const {db,user,call}=fixture(t)
+ db.exec("ALTER TABLE users ADD COLUMN name TEXT; ALTER TABLE studio_profiles ADD COLUMN name TEXT; ALTER TABLE studio_profiles ADD COLUMN ttoId TEXT; CREATE TABLE jobs(entry TEXT)")
+ const photo='data:image/jpeg;base64,/9j/AA=='
+ db.prepare("INSERT INTO products(id,edited,name,photo,thumb) VALUES('p',1,'test',?,'thumb')").run(JSON.stringify([{photo},{photo:'other'}]))
+ const handle=studioService(db,()=>assert.fail('unexpected external request'),{})
+ const run=(path,data={},s=user)=>handle('/studio/'+path,{kind:'image',...data},s,async()=>{})
+ const one=await run('create',{prompt:'test',productRefs:[{id:'p',edited:1}]})
+ assert.ok(one.queued)
+ const batch=crypto.randomUUID()
+ await run('batch-add',{product:'p',edited:1,batch,refs:[0],rows:[{topic:'a',format:'b',style:'c',people:'d',scene:'e',key:'k',prompt:'batch'}]})
+ assert.ok((await run('results')).canvasPending)
+ for(let i=0;i<2;i++){
+   const job=await call('a','poll')
+   assert.deepEqual(job.files,[photo])
+   assert.ok((await call('a','start',job)).started)
+   await call('a','finish',{...job,url:'https://image.tiktokcdn.com/'+i+'.jpg'})
+ }
+ const single=await run('results',{source:'single'})
+ assert.equal(single.canvasPending,false)
+ assert.equal(single.jobs[0].id,one.id)
+ assert.equal(single.jobs[0].batch,undefined)
+ assert.equal((await run('results',{source:'queue'})).jobs[0].batch,batch)
+ assert.equal((await run('results',{}, {...user,id:'v'})).total,0)
+})
+import {runSchema} from './canvas-direct.mjs'
+import {dispatchImages,collectImages} from './cloud/canvas.mjs'
+test('cloud queue only submits once, switches at zero and stores result for submitter',async t=>{
+ const {db,user}=fixture(t)
+ db.exec(runSchema+';ALTER TABLE studio_profiles ADD COLUMN profile TEXT')
+ const single=await enqueueImage(db,{prompt:'cup'},user)
+ let submitted=0
+ const options={
+   connect:row=>({credits:async()=>row.version==='first'?0:1,api:{post:async(path,data)=>{
+     assert.match(path,/SubmitExecution$/)
+     assert.equal(data.clientRequestID,single.id)
+     submitted++
+     return {accepted:true,executionRunID:'run'}
+   }}}),
+   prepare:async(api,task,record)=>{
+     const node={...task,projectID:'project',nodeID:'node',model:'gemini',count:1,ratio:'9:16'}
+     await record(node)
+     return node
+   },
+   output:async()=>({urls:['https://image.tiktokcdn.com/output.jpg']})
+ }
+ await Promise.all([dispatchImages(db,{},options),dispatchImages(db,{},options)])
+ assert.equal(submitted,1)
+ assert.equal(db.prepare('SELECT version FROM canvas_runs').get().version,'second')
+ await collectImages(db,{},options)
+ await collectImages(db,{},options)
+ const results=db.prepare('SELECT * FROM studio_jobs').all()
+ assert.equal(results.length,1)
+ assert.equal(results[0].owner,'u')
+ assert.equal(results[0].id,single.id)
+})
+
+
+function concurrentQueue(t){
+ const f=fixture(t),{db,user}=f
+ db.exec(runSchema+";ALTER TABLE studio_profiles ADD COLUMN profile TEXT;INSERT INTO studio_profiles VALUES('admin','c','third',1,'seedance',1,NULL)")
+ user.policy.studioIds.push('third')
+ db.prepare('UPDATE permissions SET settings=?').run(JSON.stringify(user.policy))
+ const sent=new Set(),ready=new Set(),credits={first:50,second:50,third:50}
+ const opts={
+   connect:row=>({credits:async()=>credits[row.version],api:{post:async(path,{clientRequestID:id})=>{
+     if(sent.has(id))throw Error('duplicate')
+     sent.add(id)
+     return {accepted:true,executionRunID:'run-'+id}
+   }}}),
+   prepare:async(api,task,record)=>{
+     const node={...task,projectID:'p-'+task.id,nodeID:'n-'+task.id,model:'gemini',count:1,ratio:'9:16'}
+     await record(node)
+     return node
+   },
+   output:async(api,{nodeID})=>({urls:ready.has(nodeID)?['https://image.tiktokcdn.com/'+nodeID]:[]})
+ }
+ const fill=()=>dispatchImages(db,{},opts)
+ const counts=()=>db.prepare("SELECT r.version,count(*) n FROM creative_queue q JOIN canvas_runs r ON q.id=r.id WHERE q.state='sending' GROUP BY r.version ORDER BY r.version").all().map(r=>r.n)
+ return {...f,opts,credits,sent,ready,counts,fill}
+}
+test('20 tasks across 3 accounts reserve 9 in parallel and refill only completed slots',async t=>{
+ const {db,user,opts,ready,counts,fill,sent}=concurrentQueue(t)
+ for(let i=0;i<20;i++)await enqueueImage(db,{prompt:'example '+i},user)
+ let active=0,peak=0
+ const prepare=opts.prepare
+ opts.prepare=async(...args)=>{
+   peak=Math.max(peak,++active)
+   await new Promise(r=>setImmediate(r))
+   active--
+   return prepare(...args)
+ }
+ await Promise.all([fill(),fill(),fill()])
+ assert.equal(peak,9)
+ assert.equal(sent.size,9)
+ assert.deepEqual(counts(),[3,3,3])
+ ready.add(db.prepare("SELECT node FROM canvas_runs WHERE version='first' LIMIT 1").get().node)
+ await collectImages(db,{},opts)
+ assert.deepEqual(counts(),[2,3,3])
+ await fill()
+ assert.equal(sent.size,10)
+ assert.deepEqual(counts(),[3,3,3])
+ assert.equal(db.prepare("SELECT count(*) n FROM creative_queue WHERE state='queued'").get().n,10)
+})
+test('shared account capacity includes other users and respects remaining balance',async t=>{
+ const {db,user,credits,counts,fill,sent}=concurrentQueue(t)
+ const one={features:['image'],studioIds:['first']}
+ db.prepare('UPDATE permissions SET settings=?').run(JSON.stringify(one))
+ db.prepare("INSERT INTO permissions VALUES('v',?)").run(JSON.stringify(one))
+ for(const id of ['v','u','v','u','v','u'])await enqueueImage(db,{prompt:id},{...user,id,policy:one})
+ credits.first=2
+ await Promise.all([fill(),fill()])
+ assert.equal(sent.size,2)
+ assert.deepEqual(counts(),[2])
+ credits.first=5
+ await fill()
+ assert.deepEqual(counts(),[3])
+ assert.equal(db.prepare("SELECT count(*) n FROM creative_queue WHERE state='queued'").get().n,3)
+})
