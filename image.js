@@ -58,9 +58,7 @@ mountStudio("image", `
         <div class="creditSummary" aria-live="polite"><div><small>账号可用积分</small><strong class="wallet">—</strong></div><div><small>预计消耗</small><strong class="cost"></strong></div><div><small>当前账号预计剩余</small><strong class="left">—</strong></div><button class="btn btn-outline refreshBalance" type="button">刷新积分</button></div>
         <div class="form-hint billingNote"></div>
         <div role="status" class="notice"></div>
-        <button class="btn btn-outline" type="button" id="image-copy">复制提示词</button>
-        <button class="btn btn-primary" id="image-submit">🖼️ 生成图片</button>
-        <a class="btn btn-outline" href="#queue">生成队列</a>
+        <button class="btn btn-primary" id="image-submit">生成图片</button>
         <a class="btn btn-outline" href="#results">查看生成结果</a>
       </div>
     </div>

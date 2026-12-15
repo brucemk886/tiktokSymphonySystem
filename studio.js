@@ -133,9 +133,10 @@ function referenceUploader(prefix){
    <div class="form-hint refHint"></div>
  </div>
  <div class="reference-picker-grid" id="${prefix}-reference-grid" hidden></div>
- <details class="refLinks"><summary>导入或编辑图片 URL</summary>
+ ${prefix==="image"?`<input type="hidden" id="image-reference-urls">`:`<details class="refLinks"><summary>导入或编辑图片 URL</summary>
    <textarea class="form-textarea" id="${prefix}-reference-urls" aria-label="参考图片 URL" placeholder="每行一个 HTTPS 图片链接"></textarea>
- </details>`
+ </details>`}
+ `
 }
 function mountStudio(kind,html){
  const root=$(kind),panel=root.attachShadow({mode:'open'}),imageMode=kind==='image'
@@ -178,15 +179,6 @@ function mountStudio(kind,html){
  }
  let balance=null,creditKey='',creditRound=0,creditMessage='',loadingCredits=false
  const imageCount=()=>imageMode?1:undefined
- if(imageMode){
-
-   el('copy').onclick=async()=>{
-     const field=el('prompt')
-     if(!field.value.trim())return message('请填写提示词')
-     try{await navigator.clipboard.writeText(field.value);message('已复制，可在 Symphony 画布中粘贴并选择 1 Image。')}
-     catch{field.select();message('请按 Ctrl+C 复制提示词')}
-   }
- }
  const estimate=()=>imageMode?1:Number(model.selectedOptions[0].dataset.rate)*Number(duration.value)
  const format=n=>n.toLocaleString('zh-CN')
  const unsupported=()=>officialMode()&&type()!=='R2V'&&model.value!=='standard'
@@ -252,7 +244,7 @@ function mountStudio(kind,html){
    }
    submit.disabled=unsupported()||!a||submitting||uploading||!!(max()&&queue.length)||(!imageMode&&!enabled)
 
-   submit.textContent=submitting?'正在提交…':imageMode?'提交生图请求':buttonText
+   submit.textContent=submitting?'正在提交…':imageMode?'生成图片':buttonText
    picker.disabled=uploading||submitting||!accounts.length
    for(const b of panel.querySelectorAll('button.btn-sm:not(.sync)'))b.disabled=!a||uploading||submitting||!!queue.length||(!a.web&&!b.closest('#gen-reference-videos-group'))
  }
@@ -440,7 +432,7 @@ function mountStudio(kind,html){
    for(const [url,item] of previews)if(!urls.includes(url)){
      URL.revokeObjectURL(item.src);previews.delete(url)
    }
-   if(account&&lastWeb!==!!account.web){
+   if(links&&account&&lastWeb!==!!account.web){
      lastWeb=!!account.web
      links.open=!lastWeb
    }
@@ -448,7 +440,7 @@ function mountStudio(kind,html){
    input.disabled=choose.disabled=!account?.web||submitting||(!uploading&&!!queue.length)||urls.length+queue.length>=max()
    refs.disabled=busy||!!queue.length
    q('.refHint').textContent=!account?noAccount:!account.web?
-     '本地上传需要 Symphony 网页登录。当前账号可在下方导入 HTTPS 图片链接。':
+     imageMode?'当前账号无法上传参考图，请联系管理员。':'本地上传需要 Symphony 网页登录。当前账号可在下方导入 HTTPS 图片链接。':
      '点击、拖入或按 Ctrl+V 粘贴图片 · JPG、PNG、WebP · 每张最多 10 MB'
    const key=JSON.stringify([urls,queue.map(v=>[v.src,v.active,v.url,v.error]),busy,type(),!!account?.web])
    if(key===previewKey)return
@@ -606,13 +598,13 @@ function mountStudio(kind,html){
    const cost=estimate()
    const modelName=imageMode?'Nano Banana':model.selectedOptions[0].textContent.split(' · ')[0]+' · '+duration.value+' 秒'
    const summary=balance===null?'余额暂时未知':'当前余额 '+format(balance)+' 积分'+(balance<cost?'，预计积分不足':'')
-   if(isAdmin&&!confirm([picker.value+' · '+modelName,summary,imageMode?'提交到共享队列，生成 1 张竖图，预计 1 积分。确认提交？':'预计消耗 '+cost+' 积分，确认提交'+(officialMode()?'官方 API':'至 TikTok Symphony')+'？'].join('\n')))return
+   if(isAdmin&&!confirm([picker.value+' · '+modelName,summary,imageMode?'生成 1 张竖图，预计 1 积分。确认提交？':'预计消耗 '+cost+' 积分，确认提交'+(officialMode()?'官方 API':'至 TikTok Symphony')+'？'].join('\n')))return
    submitting=true
    try{
      update()
      message(imageMode?'正在加入队列…':'正在提交…')
      const result=await call('create',{imageCount:imageCount(),variant:model?.value,official:officialMode(),prompt,type:typeName,productRefs,images:pictures,videos,duration:Number(el('duration')?.value)})
-     if(imageMode)return message(result.queued?'已加入生成队列，等待在线画布。完成后请到「生成结果」查看。':'请到生成队列核对任务')
+     if(imageMode)return message(result.queued?'已提交，可在「生成结果」查看进度和图片。':'请在「生成结果」核对任务')
      credits(true)
      message(el('wait').checked?'任务已提交，当前页面每 15 秒更新一次进度':'任务已提交，可手动刷新结果')
      await list()
