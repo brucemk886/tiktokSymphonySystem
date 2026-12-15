@@ -124,10 +124,20 @@ export async function executeImage(db,vault,ref,options={}){
 }
 export async function collectImages(db,vault,options={}){
  const sql=q=>db.prepare(q)
+ // Result-page checks only poll visible runs. Claim before network I/O so
+ // concurrent tabs cannot repeatedly request the same project.
+ const visible=options.visible
+ if(visible&&!visible.length)return
+ const cutoff=Date.now()-12000
+ const args=[Date.now()-86400000]
+ if(visible)args.push(JSON.stringify(visible),cutoff)
  const jobs=await sql(`SELECT q.id,q.owner,q.created,r.created AS started,q.plan,r.project,r.node,r.version,p.profile FROM canvas_runs r
  JOIN creative_queue q ON q.id=r.id JOIN studio_profiles p ON p.version=r.version
- WHERE q.kind='image' AND q.state IN ('sending','uncertain') AND r.created>? ORDER BY q.touched LIMIT 12`).all(Date.now()-86400000)
+ WHERE q.kind='image' AND q.state IN ('sending','uncertain') AND r.created>?
+ ${visible?'AND q.id IN (SELECT value FROM json_each(?)) AND q.touched<?':''}
+ ORDER BY q.touched LIMIT 12`).all(...args)
  await Promise.all(jobs.map(async job=>{
+   if(visible&&!await sql("UPDATE creative_queue SET touched=? WHERE id=? AND state IN ('sending','uncertain') AND touched<? RETURNING id").get(Date.now(),job.id,cutoff))return
    try{
      const {api}=(options.connect??connect)(job,vault)
      const result=await (options.output??singleOutput)(api,{projectID:job.project,nodeID:job.node})

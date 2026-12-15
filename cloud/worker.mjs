@@ -74,6 +74,10 @@ export default {
      try{
        const output=await studioService(db,cloudRequest,v,env.KIE_API_KEY)(path,d,s,verify)
        if(d.kind==='image'&&(path==='/studio/create'||path==='/studio/batch-add'))ctx.waitUntil(fillSlots(db,v,ctx))
+       if(path==='/studio/results'&&output.canvasPending){
+         const visible=output.jobs.filter(j=>j.status==='canvas:sending'||j.status==='canvas:uncertain').map(j=>j.id)
+         if(visible.length)ctx.waitUntil(collectImages(db,v,{visible}))
+       }
        if(path==='/studio/download'){
          headers.set('Content-Type','video/mp4')
          headers.set('Content-Disposition','attachment; filename="Symphony.mp4"')
