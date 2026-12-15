@@ -20,11 +20,15 @@ files['/image.js']=files['/image.js'].replace(/<div class="card" id="canvas-one"
 files['/studio.js']=files['/studio.js'].split('function mountCanvasOne(')[0].replace("if(imageMode&&isAdmin)mountCanvasOne(q('#canvas-one'),q('#image-account'))",'').replace('共享画布','云端单图')
 files['/topics.js']=files['/topics.js'].replace('等待授权画布接单','等待可用账号 · 每个账号最多同时生成 3 张图片')
 writeFileSync('cloud/site.generated.mjs','export default '+JSON.stringify(files))
-const {account,db}=JSON.parse(read('private/cloud-target.json').replace(/^\uFEFF/,''))
-const config={name:'xmyctk',main:'cloud/worker.mjs',account_id:account,compatibility_date:'2025-12-01',compatibility_flags:['nodejs_compat'],workers_dev:true,preview_urls:false,d1_databases:[{binding:'DB',database_name:'xmyctk-production',database_id:db}]}
+const grow=process.argv.includes('--videogrow')
+const domain=grow?'videogrowai.com':'xmyctk.com'
+const name=grow?'videogrow-studio':'xmyctk'
+const {account,db}=JSON.parse(read(grow?'private/videogrow-target.json':'private/cloud-target.json').replace(/^\uFEFF/,''))
+const config={name,main:'cloud/worker.mjs',account_id:account,compatibility_date:'2025-12-01',compatibility_flags:['nodejs_compat'],workers_dev:true,preview_urls:false,d1_databases:[{binding:'DB',database_name:name+'-production',database_id:db}]}
+if(grow)config.workers_dev=false
 if(process.argv.includes('--live')){
  config.triggers={crons:['* * * * *']}
  config.workers_dev=false
- config.routes=['xmyctk.com/*','www.xmyctk.com/*'].map(pattern=>({pattern,zone_name:'xmyctk.com'}))
+ config.routes=[domain+'/*','www.'+domain+'/*'].map(pattern=>({pattern,zone_name:domain}))
 }
-writeFileSync('wrangler.jsonc',JSON.stringify(config,null,2))
+writeFileSync(grow?'wrangler.videogrow.jsonc':'wrangler.jsonc',JSON.stringify(config,null,2))

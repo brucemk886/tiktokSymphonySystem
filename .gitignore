@@ -12,3 +12,4 @@ wrangler.jsonc
 *.log
 *.zip
 /check.png
+wrangler.videogrow.jsonc
