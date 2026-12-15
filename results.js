@@ -82,7 +82,7 @@ if(can('results')){
  }
  const clock=new Intl.DateTimeFormat('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})
  const phases={
-   'canvas:queued':'排队中','canvas:preparing':'正在准备参考图和画布','canvas:sending':'已发起生成，等待图片',
+   'canvas:queued':'正在生成','canvas:preparing':'正在生成','canvas:sending':'正在生成',
    'canvas:uncertain':'正在核对结果，请勿重复提交','canvas:failed':'生成失败','canvas:paused':'已暂停'
  }
  function card(j){
@@ -99,7 +99,6 @@ if(can('results')){
        frame.classList.add('assetEmpty')
        if(phases[j.status]){
          frame.append(node('strong',phases[j.status]))
-         if(!['canvas:failed','canvas:paused'].includes(j.status))frame.append(node('small','每 15 秒自动刷新'))
        }else frame.append(node('strong',j.status==='failed'?'生成失败':j.active?'生成中…':'原连接不可用'))
        if(pending(j)){
          const retry=node('button','重新同步')
